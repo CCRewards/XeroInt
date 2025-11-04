@@ -3,7 +3,7 @@ const { XeroClient } = require("xero-node");
 
 const CLIENT_ID = "4D6C47868C49475AA71A1266AAC2FBDF";
 const CLIENT_SECRET = "haUEnsDJERLgfa-CODeUaFJyrX_asVWC-Vgcwybjpn_wlqQ7";
-const REDIRECT_URI = "http://localhost:4200/login";
+const REDIRECT_URI = "https://xeroternarytech.netlify.app/login";
 
 
 
