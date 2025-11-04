@@ -57,7 +57,14 @@ try {
     
     const tenantId = xero._tenants[0].tenantId;
 
-   
+      let resData=[];
+
+   if (filterData.length>0){
+    
+    resData = filterData
+   }
+   else{
+
     const id = Number(req.params.id);
     if (!id) return res.json({ error: "Ent", errMsg: 'Entity ID required' });
     
@@ -68,13 +75,8 @@ try {
    let typeName = toSingular(dbEntity.method);
         //console.log(typeName);
 
-     let where = null;
-     if (id == 1) {
-        where = 'Status=="ACTIVE"';
-     }
-      
 
-    const response =  await xero.accountingApi[dbEntity.method](tenantId, null, where);
+    const response =  await xero.accountingApi[dbEntity.method](tenantId, null);
          
     // const response = await xero.accountingApi[dbEntity.method](tenantId, null,  'Status=="ACTIVE"');
     
@@ -95,7 +97,7 @@ try {
           
           
           
-          dataLines = dataLines.slice(0, 10);
+          //dataLines = dataLines.slice(0, 10);
           const allLineItems = [];
           console.log(dataLines.length);
            for (const element of dataLines) {
@@ -103,6 +105,12 @@ try {
              
              
               const response1 = await xero.accountingApi[typeName](tenantId, serachId);
+              
+              if(dataLines.length > 60){
+                 await new Promise(resolve => setTimeout(resolve, 1200)); 
+              }
+              
+
              // console.log(response1.body.invoices[0].lineItems);
              // console.log(response1.body[entName]);
               const lineItems = response1.body[entName][0].lineItems;
@@ -244,26 +252,11 @@ try {
              accountsArray = (response.body[entName]).map(item => ({ ...item }));
       }
 
-     
-
-
-   const mapping = await Mapping.find({typeId:req.params.id}, { _id: 0 }).sort({ attrId: 1 });;
-  // console.log(mapping);
-
-
-   
-   let resData=[];
-
-   if (filterData.length>0){
-    //res.json([filterData,mapping]);
-    resData = filterData
-   }
-   else{
     resData = accountsArray
-      //res.json([accountsArray,mapping]);
+   
    }
-    
-     // console.log(accountsArray);
+    const mapping = await Mapping.find({typeId:req.params.id}, { _id: 0 }).sort({ attrId: 1 });;
+     
       
     const results = resData.map(item => {
       const newObj = {};
@@ -282,32 +275,32 @@ try {
 
   } catch (err) {
     console.log(err);
-    console.log(err);
-     res.json({error:"Srv",errMsg:"ServerError"})
+ 
+    let errorMsg;
+   if (JSON.parse(err).response?.statusCode === 429) {
+      const headers = JSON.parse(err).response.headers;
+      const rateProblem = headers['x-rate-limit-problem'];
+
+      if (rateProblem === 'day') {
+        errorMsg = "Day limit reached please try after some time"
+      }
+      else if(rateProblem === 'minute') {
+        errorMsg = "Minute limit reached please try after some minutes"
+      }
+      else{
+         errorMsg = "App limit reached please contact Xero"
+      }
+    }
+    else{
+      errorMsg ="ServerError"
+    }
+
+     res.json({error:"Srv",errMsg:errorMsg})
   }
  
 };
 
-function toCamelCase(str) {
-  return str
-    .replace(/(?:^\w|[A-Z]|\b\w)/g, (word, index) =>
-      index === 0 ? word.toLowerCase() : word.toUpperCase()
-    )
-    .replace(/\s+/g, '');
-}
 
-function toSingular(word) {
-  if (!word) return word;
-
-  // Handle common plural endings
-  if (word.endsWith('ies')) return word.slice(0, -3) + 'y';     // Cities → City
-  if (word.endsWith('ves')) return word.slice(0, -3) + 'f';     // Leaves → Leaf
-  if (/(ches|shes|xes|sses|zes)$/i.test(word)) return word.slice(0, -2);
-           
-  if (word.endsWith('s')) return word.slice(0, -1);             // Regions → Region
-
-  return word; // return unchanged if no rule matches
-}
 
 exports.getFilter =async (req, res) => {
 try {
@@ -367,11 +360,8 @@ try {
     if (!dbEntity) return res.json({ error: "Ent", errMsg: 'Entity not found' });
      
     //console.log(dbEntity);
-      let where = null;
-     if (id == 1) {
-        where = 'Status=="ACTIVE"';
-     }
-    const response =  await xero.accountingApi[dbEntity.method](tenantId, null, where);
+     
+    const response =  await xero.accountingApi[dbEntity.method](tenantId, null);
       
     
    const entName = toCamelCase(dbEntity.name);
@@ -400,7 +390,7 @@ try {
       10: ["type","date", "purchaseOrderNumber", "status"],
       11: ["firstName", "lastName", "gender", "startDate"],
       12: ["amountDue", "receiptID", "total", "status"],
-      13: ["name", "taxType", "status", "effectiveRate"]
+      13: ["name", "reportTaxType", "status", "effectiveRate"]
     };
   
     const allowedFields = filterableFieldsMap[id] || [];
@@ -501,7 +491,20 @@ try {
     
     
     const tenantId = xero._tenants[0].tenantId;
+    
 
+     const sendData =JSON.parse(req.body.inputObjs)[0];
+     //console.log(req.body.inputObjs);
+   const  filters  = sendData;
+
+   const allEmpty = Object.values(filters).every(
+      value => value === null || value === undefined || value === ''
+    );
+
+    if (allEmpty) {
+      filterData = [];
+    } else {
+     
    
     const id = Number(req.params.id);
     if (!id) return res.json({ error: "Ent", errMsg: 'Entity ID required' });
@@ -509,14 +512,20 @@ try {
      const dbEntity = await Entity.findOne({id:id})
     if (!dbEntity) return res.json({ error: "Ent", errMsg: 'Entity not found' });
    // console.log(dbEntity);
-let typeName = toSingular(dbEntity.method);
+   let typeName = toSingular(dbEntity.method);
         console.log(typeName);
-     let where = null;
-     if (id == 1) {
-        where = 'Status=="ACTIVE"';
-     }
-    const response =  await xero.accountingApi[dbEntity.method](tenantId, null, where);
-    const entName = toCamelCase(dbEntity.name);
+        const entName = toCamelCase(dbEntity.name);
+
+const where = Object.entries(filters)
+  .filter(([_, value]) => value !== null && value !== undefined && value !== '')
+  .map(([key, value]) => `${capitalizeFirstLetter(key)}=="${value}"`)
+  .join('&&'); // change to '||' if you want OR logic
+   
+  console.log(where);
+    const response =  await xero.accountingApi[dbEntity.method](tenantId, null,  where );
+    console.log((response.body[entName]).map(item => ({ ...item })));
+    
+
      let TypeArray =[];
    if (id == 1) {
        TypeArray = response.body[entName];
@@ -531,7 +540,7 @@ let typeName = toSingular(dbEntity.method);
           
           
           
-          dataLines = dataLines.slice(0, 10);
+          //dataLines = dataLines.slice(0, 10);
           const allLineItems = [];
           console.log(dataLines.length);
            for (const element of dataLines) {
@@ -539,8 +548,12 @@ let typeName = toSingular(dbEntity.method);
              
              
               const response1 = await xero.accountingApi[typeName](tenantId, serachId);
-             // console.log(response1.body.invoices[0].lineItems);
-             // console.log(response1.body[entName]);
+            
+              if(dataLines.length > 60){
+                 await new Promise(resolve => setTimeout(resolve, 1200)); 
+              }
+               
+
               const lineItems = response1.body[entName][0].lineItems;
               //  console.log(lineItems);
                 
@@ -627,20 +640,7 @@ let typeName = toSingular(dbEntity.method);
 
 
       }
-      //  else if(id == 6){
-         
-      //     let txns = (response.body[entName]).map(item => ({
-      //         ...item, 
-      //         name: item.contact?.name ,
-      //         code:item.bankAccount?.code,
-      //         accountName:item.bankAccount?.name,
-      //         bankAccountNumber:item.bankAccount?.bankAccountNumber,
-
-      //     }));
-      //    TypeArray = txns
-
-
-      // } 
+     
        else if(id == 9){
         // let journalArr=[];
           let journals = (response.body[entName]).map(item => ({ ...item }));
@@ -695,29 +695,62 @@ let typeName = toSingular(dbEntity.method);
        // console.log(accountsArray);
      }
   
-      
-//console.log(TypeArray);
-
-    const sendData =JSON.parse(req.body.inputObjs)[0];
-     //console.log(req.body.inputObjs);
-   const  filters  = sendData;
- 
-    const filtered = TypeArray.filter(item =>
-      Object.entries(filters).every(([key, value]) => {
-        if (!value) return true; // skip empty filters
-      
-        
-       return String(item[key]).toLowerCase() === String(value).toLowerCase();
-      })
-    );
-    filterData = filtered
-    res.json(filtered);
+    filterData = TypeArray;
+    }
+    res.json(filterData);
     
    
 
   } catch (err) {
-    console.log(err);
-    res.json({error:"Srv",errMsg:"ServerError"})
+    
+
+    console.log(JSON.parse(err).response);
+    let errorMsg;
+
+    if (JSON.parse(err).response?.statusCode === 429) {
+      const headers = JSON.parse(err).response.headers;
+      const rateProblem = headers['x-rate-limit-problem'];
+
+      if (rateProblem === 'day') {
+        errorMsg = "Day limit reached please try after some time"
+      }
+      else if(rateProblem === 'minute') {
+        errorMsg = "Minute limit reached please try after some minutes"
+      }
+      else{
+         errorMsg = "App limit reached please contact Xero"
+      }
+    }
+    else{
+      errorMsg ="ServerError"
+    }
+
+     res.json({error:"Srv",errMsg:errorMsg})
   }
  
 };
+
+function toCamelCase(str) {
+  return str
+    .replace(/(?:^\w|[A-Z]|\b\w)/g, (word, index) =>
+      index === 0 ? word.toLowerCase() : word.toUpperCase()
+    )
+    .replace(/\s+/g, '');
+}
+
+function toSingular(word) {
+  if (!word) return word;
+
+  // Handle common plural endings
+  if (word.endsWith('ies')) return word.slice(0, -3) + 'y';     // Cities → City
+  if (word.endsWith('ves')) return word.slice(0, -3) + 'f';     // Leaves → Leaf
+  if (/(ches|shes|xes|sses|zes)$/i.test(word)) return word.slice(0, -2);
+           
+  if (word.endsWith('s')) return word.slice(0, -1);             // Regions → Region
+
+  return word; // return unchanged if no rule matches
+}
+
+function capitalizeFirstLetter(str) {
+  return str.charAt(0).toUpperCase() + str.slice(1);
+}

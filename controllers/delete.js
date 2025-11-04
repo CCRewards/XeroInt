@@ -91,7 +91,7 @@ try {
    
 let serachValue = capitalizeFirstLetter(attrValue);
 let idName = toSingular(entName);
-
+let deletedCount =0
 
 
        const results = [];
@@ -166,6 +166,7 @@ console.log(serachValue);
               statusMsg:  [{ "Message": "Deleted" }],
               rowid:row.rowid
             });
+            deletedCount++
       }
       else{
        completeIds.push(searchId);
@@ -185,6 +186,7 @@ console.log(serachValue);
               statusMsg:  [{ "Message": "Deleted" }],
               rowid:row.rowid
             });
+            deletedCount++
         }
       }
        
@@ -222,6 +224,8 @@ console.log(serachValue);
               statusMsg:  [{ "Message": toTitleCase(statusMap[id]) }],
               rowid:row.rowid
             });
+
+            deletedCount++
       }
       else{
           completeIds.push(searchId);
@@ -236,16 +240,40 @@ console.log(serachValue);
               rowid:row.rowid
             });
         }
+
+        deletedCount++
       }
 
      
 
       }
-      
+      if(dltRows.length > 60){
+        await new Promise(resolve => setTimeout(resolve, 1200)); 
+     }
       
     } 
     catch (error) {
       console.log(error);
+
+       let errorMsg;
+
+    if (JSON.parse(error).response?.statusCode === 429) {
+      const headers = JSON.parse(error).response.headers;
+      const rateProblem = headers['x-rate-limit-problem'];
+
+      if (rateProblem === 'day') {
+        errorMsg = "Day limit reached please try after some time"
+      }
+      else if(rateProblem === 'minute') {
+        errorMsg = "Minute limit reached please try after some minutes"
+      }
+      else{
+         errorMsg = "App limit reached please contact Xero"
+      }
+
+      return res.json({error:"Srv",errMsg:errorMsg})
+    }
+
       console.log(JSON.parse(error).response.body);
       let errors = JSON.parse(error).response.body.Elements[0].ValidationErrors;
       results.push({
@@ -260,13 +288,37 @@ console.log(serachValue);
     
     }
 
-    res.json(results);
+const resultData ={
+  deleted : deletedCount,
+  totRec : dltRows.length
+}
+    res.json([resultData,results]);
 
 
 
   } catch (err) {
     console.log(err);
-    res.json({error:"ServerError"})
+     let errorMsg;
+
+    if (JSON.parse(err).response?.statusCode === 429) {
+      const headers = JSON.parse(err).response.headers;
+      const rateProblem = headers['x-rate-limit-problem'];
+
+      if (rateProblem === 'day') {
+        errorMsg = "Day limit reached please try after some time"
+      }
+      else if(rateProblem === 'minute') {
+        errorMsg = "Minute limit reached please try after some minutes"
+      }
+      else{
+         errorMsg = "App limit reached please contact Xero"
+      }
+    }
+    else{
+      errorMsg ="ServerError"
+    }
+
+     res.json({error:"Srv",errMsg:errorMsg})
   }
  
 };

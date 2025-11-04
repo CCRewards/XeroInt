@@ -703,51 +703,7 @@ try {
             return obj;
           });
         }
-   // console.log(mappingRows);
-    
- 
-  // let importRows = importData.map(r => {
-  
-  //  let invoiceObj = {};      // invoice-level fields
-  //  let lineItemObj = {};    
-  //   mappingRows.forEach(m => {
-  //     // // take value from row using attrId
-  //     // //let keyValue = m.attrName.charAt(0).toUpperCase() + m.attrName.slice(1)
-  //     // obj[m.attrName] = r[m.attrId];
-  //     // obj["rowid"] = r["rowid"];
-
-
-  //      const value = r[m.attrId];
-    
-  //   if (CONTACT_ATTR_IDS.includes(m.attrId)) {
-  //     // Contact field
-  //     if (!invoiceObj.contact) invoiceObj.contact = {};
-  //     invoiceObj.contact[m.attrName] = value;
-  //   } else if (LINEITEM_ATTR_IDS.includes(m.attrId)) {
-  //     // Line item field
-  //     lineItemObj[m.attrName] = value;
-  //   } else {
-  //     // Normal invoice-level field
-  //     invoiceObj[m.attrName] = value;
-  //   }
-
-  //   // Always keep rowid
-  //   invoiceObj.rowid = r.rowid;
-  //   });
-
-  //    if (Object.keys(lineItemObj).length > 0) {
-  //     invoiceObj.lineItems = [lineItemObj]; 
-  //   }
-
-  //   return invoiceObj;
-  // });
-
-
-  // Define attribute IDs
- // Description, Quantity, UnitAmount, AccountCode
-
-//console.log(importRows);
-
+   
  
  importRows.forEach(row => {
   
@@ -757,54 +713,6 @@ try {
 const results = [];
 let importedCount = 0;
 
-// importRows = [{
-//       "narration": "Monthly rent adjustment",
-//       "date": "2025-10-24",
-//       "lineAmountTypes": "NoTax",
-//       "status": "POSTED",
-//       "journalLines": [
-//         {
-//           "accountCode": "400",
-//           "lineAmount": 2000,
-//           "description": "Office Rent"
-//         },
-//         {
-//           "accountCode": "404",
-//           "lineAmount": -2000,
-//           "description": "Bank Payment"
-//         }
-//       ]
-//     }];
-
-
-// importRows=[{
-
-//   "date": "2025-10-25",
- 
- 
-//    "paymentType": "RECEIVE",
- 
-//   "invoice": {
-//     "invoiceNumber": "INV-0027"
-//   },
-  
-//   "amount": 1,
-//   "account":{
-//     "code":"090",
-//   },
-// }]
-// importRows=[{
-//   "fromBankAccount": {
-//     "code": "090"
-//   },
-//   "toBankAccount": {
-//     "code": "091"
-//   },
-//   "amount": 500.00,
-//   "date": "2025-10-24",
-//   "reference": "Internal transfer - Office funds"
-// }
-// ]
 
 
 console.log(importRows);
@@ -816,28 +724,6 @@ if(id == 7){
   for (const row of importRows) {
     try {
       console.log(row);
-
-      
-// Transform to Xero API format
-// const invoiceForXero = {
-//   type: row.type, // Xero expects "Type"
-//   status: row.status,
-//   contact: { name: row.name },
-//   date: row.date,
-//   dueDate: row.dueDate,
-//   invoiceNumber: row.invoiceNumber,
-//   reference: row.reference,
-//   lineAmountTypes: row.lineAmountTypes,
-//   lineItems: [
-//     {
-//       description: row.lineDescription,
-//       quantity: Number(row.quantity),
-//       unitAmount: Number(row.unitAmount),
-//       accountCode: row.accountCode
-//     }
-//   ]
-// };
-
       
       let response =[];
       if (id == 1) {
@@ -889,12 +775,32 @@ if(id == 7){
         
       }
      
-
+     if(importRows.length > 60){
+        await new Promise(resolve => setTimeout(resolve, 1200)); 
+     }
       
     } catch (error) {
-      console.log(error);
-      console.log(JSON.parse(error).response);
-      console.log(JSON.parse(error).response.body.Elements[0].ValidationErrors);
+     
+    let errorMsg;
+
+    if (JSON.parse(error).response?.statusCode === 429) {
+      const headers = JSON.parse(error).response.headers;
+      const rateProblem = headers['x-rate-limit-problem'];
+
+      if (rateProblem === 'day') {
+        errorMsg = "Day limit reached please try after some time"
+      }
+      else if(rateProblem === 'minute') {
+        errorMsg = "Minute limit reached please try after some minutes"
+      }
+      else{
+         errorMsg = "App limit reached please contact Xero"
+      }
+
+      return res.json({error:"Srv",errMsg:errorMsg})
+    }
+
+    console.log(JSON.parse(error).response.body.Elements[0].ValidationErrors);
     
     let errors = JSON.parse(error).response.body.Elements[0].ValidationErrors;
 
@@ -919,7 +825,6 @@ if(id == 7){
        }
 
       
-    
       
     }
   }
@@ -952,7 +857,30 @@ res.json([resultData,results,[ColArray,ListData]])
 }
 catch(err){
   console.log(err);
-  res.json({error:"Import error please start import again"})
+
+     console.log(JSON.parse(err).response);
+    let errorMsg;
+
+    if (JSON.parse(err).response?.statusCode === 429) {
+      const headers = JSON.parse(err).response.headers;
+      const rateProblem = headers['x-rate-limit-problem'];
+
+      if (rateProblem === 'day') {
+        errorMsg = "Day limit reached please try after some time"
+      }
+      else if(rateProblem === 'minute') {
+        errorMsg = "Minute limit reached please try after some minutes"
+      }
+      else{
+         errorMsg = "App limit reached please contact Xero"
+      }
+    }
+    else{
+      errorMsg ="Import error please start import again"
+    }
+
+     res.json({error:"Srv",errMsg:errorMsg})
+ 
 }
 }
 function toSingular(word) {
