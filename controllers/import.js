@@ -849,6 +849,7 @@ if(id == 7){
         statusMsg: [{ "Message": "Imported" }],
         rowid:row.rowid
       });
+      importedCount++;
       }
       else{
         console.log(createName);
