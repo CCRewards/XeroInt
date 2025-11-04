@@ -1,0 +1,19 @@
+const mongoose = require('mongoose');
+
+const connectDB = async () => {
+  try {
+    //await mongoose.connect('mongodb://localhost:27017/CCRewards', {
+    await mongoose.connect('mongodb+srv://ccrewardsternary:CCRewards%40ternary@ccrewards.x0jlhyx.mongodb.net/XeroApp', {
+
+    });
+    console.log('MongoDB connected!');
+  } catch (error) {
+    console.error('MongoDB connection error:', error);
+    process.exit(1);
+  }
+};
+
+module.exports = connectDB;
+
+
+
