@@ -253,7 +253,7 @@ try {
       }
 
     resData = accountsArray
-   
+    
    }
     const mapping = await Mapping.find({typeId:req.params.id}, { _id: 0 }).sort({ attrId: 1 });;
      

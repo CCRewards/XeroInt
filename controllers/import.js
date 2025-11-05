@@ -783,7 +783,7 @@ if(id == 7){
      
     let errorMsg;
 
-    if (JSON.parse(error).response?.statusCode === 429) {
+   if (JSON.parse(error).response?.statusCode === 429) {
       const headers = JSON.parse(error).response.headers;
       const rateProblem = headers['x-rate-limit-problem'];
 
@@ -799,30 +799,36 @@ if(id == 7){
 
       return res.json({error:"Srv",errMsg:errorMsg})
     }
+    console.log(JSON.parse(error));
+    if (JSON.parse(error).response?.body.ErrorNumber == 10){
+      
+      console.log(JSON.parse(error).response.body.Elements[0].ValidationErrors);
+      
+      let errors = JSON.parse(error).response.body.Elements[0].ValidationErrors;
 
-    console.log(JSON.parse(error).response.body.Elements[0].ValidationErrors);
-    
-    let errors = JSON.parse(error).response.body.Elements[0].ValidationErrors;
-
-    if(row.rowids){
-        row.rowids.forEach(id => {
+      if(row.rowids){
+          row.rowids.forEach(id => {
+            results.push({
+            ...row, 
+            status: -1,
+            statusMsg: errors,
+            rowid:id
+          });
+          
+          });
+        }
+        else{
           results.push({
-           ...row, 
-          status: -1,
-          statusMsg: errors,
-          rowid:id
-        });
-        
-        });
-       }
-       else{
-        results.push({
-               ...row, 
-              status: -1,
-              statusMsg: errors,
-              rowid:row.rowid
-            });
-       }
+                ...row, 
+                status: -1,
+                statusMsg: errors,
+                rowid:row.rowid
+              });
+        }
+    }
+    else{
+       return res.json({error:"Srv",errMsg:"Invalid data format please upload valid file"})
+    }   
 
       
       
